@@ -10,3 +10,8 @@ __pycache__/
 .mypy_cache/
 dist/
 build/
+artifacts/
+blaze_face_short_range.tflite
+*.pth
+*.pt
+*.pkl
