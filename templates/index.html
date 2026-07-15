@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MitraAI — Emotion-Aware Response System</title>
+<link rel="icon" href="data:,">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Space+Mono:wght@400;700&display=swap');
+  :root{
+    --bg:#0a0e12; --panel:#11171d; --ink:#e8eef2; --muted:#5f7081;
+    --line:#1d262f; --glow:#4fd1c5;
+    --angry:#ff5d5d; --disgust:#9d8cff; --fear:#c77dff;
+    --happy:#ffd166; --neutral:#7fd1ae; --sad:#5b8def;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);font-family:'Space Mono',monospace;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    background-image:radial-gradient(circle at 50% 0%,#13202a 0%,var(--bg) 60%);}
+  header{text-align:center;margin:48px 0 24px}
+  h1{font-family:'Fraunces',serif;font-weight:600;font-size:42px;letter-spacing:-1px}
+  h1 span{font-style:italic;color:var(--glow)}
+  .sub{color:var(--muted);font-size:13px;margin-top:6px}
+  .stage{width:min(620px,92vw);background:var(--panel);border:1px solid var(--line);
+    border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:20px}
+  .orb-wrap{display:flex;justify-content:center;align-items:center;gap:28px;padding:8px}
+  .orb{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1c2a33,#0c1217);
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:.4s;position:relative;flex-shrink:0}
+  .orb:hover{transform:scale(1.04)}
+  .orb.live{box-shadow:0 0 0 0 var(--glow);animation:pulse 1.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,209,197,.5)}70%{box-shadow:0 0 0 28px rgba(79,209,197,0)}100%{box-shadow:0 0 0 0 rgba(79,209,197,0)}}
+  .orb svg{width:42px;height:42px;stroke:var(--glow);fill:none;stroke-width:1.6}
+  /* ── circular camera preview ── */
+  .cam-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .cam-ring{width:110px;height:110px;border-radius:50%;border:2px solid var(--line);
+    overflow:hidden;position:relative;background:#0c1217;flex-shrink:0;
+    transition:border-color .4s,box-shadow .4s}
+  .cam-ring.active{border-color:var(--glow);animation:camPulse 1.4s infinite}
+  @keyframes camPulse{0%{box-shadow:0 0 0 0 rgba(79,209,197,.45)}70%{box-shadow:0 0 0 14px rgba(79,209,197,0)}100%{box-shadow:0 0 0 0 rgba(79,209,197,0)}}
+  #cam{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;
+    opacity:0;transition:opacity .35s}
+  #cam.live{opacity:1}
+  .cam-overlay{position:absolute;inset:0;display:flex;align-items:center;
+    justify-content:center;pointer-events:none;transition:opacity .3s}
+  .cam-overlay svg{width:26px;height:26px;stroke:var(--muted);fill:none;stroke-width:1.5}
+  .cam-overlay.hidden{opacity:0}
+  .cam-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);
+    display:flex;align-items:center;gap:4px}
+  .cam-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);transition:.4s}
+  .cam-dot.live{background:var(--glow);box-shadow:0 0 6px var(--glow)}
+  .status{text-align:center;font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .emotion-tag{text-align:center;font-family:'Fraunces',serif;font-size:26px;font-style:italic;min-height:34px;transition:.3s}
+  .conf{text-align:center;font-size:11px;color:var(--muted);margin-top:-12px}
+  .log{display:flex;flex-direction:column;gap:12px;max-height:280px;overflow-y:auto}
+  .bubble{padding:12px 16px;border-radius:12px;font-size:13px;line-height:1.5;max-width:85%}
+  .you{align-self:flex-end;background:#16222b;border:1px solid var(--line)}
+  .ai{align-self:flex-start;background:#0e1419;border:1px solid var(--line);color:#cfe}
+  /* video is now inside .cam-ring — no display:none needed */
+  .controls{display:flex;gap:8px;justify-content:center}
+  #clearBtn{padding:8px 16px;font-size:12px;background:#1d262f;color:var(--ink);border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:.2s}
+  #clearBtn:hover{background:var(--line);color:var(--glow)}
+  #prosodyBtn{padding:8px 16px;font-size:12px;border-radius:8px;cursor:pointer;transition:.2s;border:1px solid var(--glow);background:transparent;color:var(--glow)}
+  #prosodyBtn.off{border-color:var(--muted);color:var(--muted)}
+  .settings{font-size:11px;color:var(--muted);display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  .settings b{color:var(--ink)}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Mitra<span>AI</span></h1>
+    <div class="sub">emotion-aware voice — speak, and it answers in kind</div>
+  </header>
+
+  <div class="stage">
+    <div class="orb-wrap">
+      <div class="orb" id="orb" title="Click to speak">
+        <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v3"/></svg>
+      </div>
+      <div class="cam-wrap">
+        <div class="cam-ring" id="camRing">
+          <video id="cam" autoplay muted playsinline></video>
+          <div class="cam-overlay" id="camOverlay">
+            <!-- camera icon -->
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+        </div>
+        <div class="cam-label"><span class="cam-dot" id="camDot"></span><span id="camLabelText">camera</span></div>
+      </div>
+    </div>
+    <div class="status" id="status">click the orb to talk</div>
+    <div class="emotion-tag" id="emotion"></div>
+    <div class="conf" id="conf"></div>
+    <div class="log" id="log"></div>
+    <div class="controls">
+      <button id="clearBtn" title="Clear chat history">Clear</button>
+      <button id="prosodyBtn" title="Toggle prosody-aware voice">Prosody ON</button>
+    </div>
+    <div class="settings" id="settings"></div>
+  </div>
+
+<script>
+if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+  window.location.href = `http://localhost:${window.location.port || 5000}${window.location.pathname}`;
+}
+
+const orb=document.getElementById('orb'), statusEl=document.getElementById('status'),
+      emoEl=document.getElementById('emotion'), confEl=document.getElementById('conf'),
+      log=document.getElementById('log'), cam=document.getElementById('cam'),
+      clearBtn=document.getElementById('clearBtn'),
+      camRing=document.getElementById('camRing'), camOverlay=document.getElementById('camOverlay'),
+      camDot=document.getElementById('camDot'), camLabelText=document.getElementById('camLabelText');
+const EMO_COLOR={angry:'--angry',disgust:'--disgust',fear:'--fear',happy:'--happy',neutral:'--neutral',sad:'--sad'};
+
+let mediaRec, chunks=[], stream, audioCtx, playHead=0;
+let conversationHistory = [];
+let isRecording = false, isBusy = false;
+// let useProsody = true;
+
+// const prosodyBtn = document.getElementById('prosodyBtn');
+// prosodyBtn.addEventListener('click', ()=>{
+//   useProsody = !useProsody;
+//   prosodyBtn.textContent = useProsody ? 'Prosody ON' : 'Prosody OFF';
+//   prosodyBtn.classList.toggle('off', !useProsody);
+// });
+
+// clearBtn.addEventListener('click', ()=>{
+//   log.innerHTML='';
+//   conversationHistory=[];
+//   isRecording=false; isBusy=false;
+//   statusEl.textContent='click the orb to talk';
+//   emoEl.textContent=''; confEl.textContent='';
+// });
+
+let useProsody = false;
+
+const prosodyBtn = document.getElementById('prosodyBtn');
+
+prosodyBtn.textContent = 'Prosody OFF';
+prosodyBtn.classList.add('off');
+
+prosodyBtn.addEventListener('click', ()=>{
+  useProsody = !useProsody;
+  prosodyBtn.textContent = useProsody ? 'Prosody ON' : 'Prosody OFF';
+  prosodyBtn.classList.toggle('off', !useProsody);
+});
+
+(async()=>{
+  try{
+    if(!navigator.mediaDevices) throw new Error('mediaDevices not available - check browser support and HTTPS/localhost');
+    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
+    cam.srcObject=stream;
+    // camera off by default — only needed while recording
+    stream.getVideoTracks().forEach(t=>t.enabled=false);
+  }catch(e){ statusEl.textContent='Error: '+e.message; }
+  try{
+    const h=await (await fetch('/api/health')).json();
+    document.getElementById('settings').innerHTML=
+      `STT <b>${h.stt}</b> · LLM <b>${h.llm_mode}:${h.llm_model}</b> · TTS <b>${h.tts}</b> · <b>${h.device}</b>`;
+  }catch(e){ document.getElementById('settings').innerHTML='<b>Server connection error</b>'; }
+})();
+
+function grabFrame(){
+  const c=document.createElement('canvas');
+  c.width=cam.videoWidth||320; c.height=cam.videoHeight||240;
+  c.getContext('2d').drawImage(cam,0,0,c.width,c.height);
+  return new Promise(r=>c.toBlob(r,'image/jpeg',0.8));
+}
+let frameTimer=null, frameBuf=[];
+
+function setCamLive(on){
+  camRing.classList.toggle('active', on);
+  cam.classList.toggle('live', on);
+  camOverlay.classList.toggle('hidden', on);
+  camDot.classList.toggle('live', on);
+  camLabelText.textContent = on ? 'live' : 'camera';
+}
+
+function startRec(){
+  if(!stream) return;
+  chunks=[]; frameBuf=[];
+  try{
+    // no mimeType — let browser pick; fresh instance every session
+    mediaRec=new MediaRecorder(stream);
+    mediaRec.ondataavailable=e=>chunks.push(e.data);
+    mediaRec.onstop=handleUtterance;
+    stream.getVideoTracks().forEach(t=>t.enabled=true);
+    mediaRec.start();
+  }catch(e){ statusEl.textContent='mic error: '+e.message; isRecording=false; isBusy=false; return; }
+  setCamLive(true);
+  orb.classList.add('live'); statusEl.textContent='listening… click to stop';
+  frameTimer=setInterval(async()=>{ if(frameBuf.length<16) frameBuf.push(await grabFrame()); },120);
+}
+function stopRec(){
+  if(!mediaRec||mediaRec.state!=='recording') return;
+  clearInterval(frameTimer); mediaRec.stop();
+  stream.getVideoTracks().forEach(t=>t.enabled=false);  // camera off
+  setCamLive(false);
+  orb.classList.remove('live'); statusEl.textContent='thinking…';
+}
+
+// release mic+camera when leaving the page
+window.addEventListener('pagehide',()=>{ if(stream) stream.getTracks().forEach(t=>t.stop()); });
+
+// single click toggles record/stop; blocked while AI is processing or responding
+orb.addEventListener('click',()=>{
+  if(isBusy) return;
+  // create/resume AudioContext here — must be inside a user gesture
+  if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  if(isRecording){ isRecording=false; stopRec(); }
+  else{ isRecording=true; startRec(); }
+});
+
+function addBubble(cls,text){
+  const d=document.createElement('div'); d.className='bubble '+cls; d.textContent=text;
+  log.appendChild(d); log.scrollTop=log.scrollHeight; return d;
+}
+
+async function handleUtterance(){
+  isRecording=false; isBusy=true;
+  if(chunks.length===0){ statusEl.textContent='nothing recorded'; isBusy=false; return; }
+
+  const mimeType=mediaRec.mimeType||'audio/webm';
+  const blob=new Blob(chunks,{type:mimeType});
+  chunks=[];
+
+  if(blob.size<1000){ statusEl.textContent='no speech detected (too quiet or too short)'; isBusy=false; return; }
+
+  let wav;
+  try{
+    wav=await webmToWav(blob);
+    if(wav.size<1000){ statusEl.textContent='no speech detected (silent recording)'; isBusy=false; return; }
+  }catch(e){ statusEl.textContent='error: audio conversion failed'; isBusy=false; return; }
+
+  // build context from prior exchanges
+  const context=conversationHistory.length>0
+    ? conversationHistory.map(m=>m.role==='user'?`User: ${m.content}`:`AI: ${m.content}`).join('\n')
+    : '';
+
+  const fd=new FormData();
+  fd.append('audio',wav,'u.wav');
+  frameBuf.forEach((f,i)=>fd.append('frames',f,`f${i}.jpg`));
+  fd.append('context', context);
+  fd.append('use_prosody', useProsody ? '1' : '0');
+
+  statusEl.textContent='transcribing…';
+  playHead=audioCtx.currentTime;
+
+  let aiBubble=null, fullAiText='', finished=false;
+
+  function finish(){
+    if(finished) return; finished=true;
+    if(fullAiText.trim()) conversationHistory.push({role:'ai',content:fullAiText.trim()});
+    statusEl.textContent='click the orb to talk';
+    isBusy=false;
+  }
+
+  function setEmotion(emotion, conf){
+    emoEl.textContent=emotion;
+    emoEl.style.color=`var(${EMO_COLOR[emotion]||'--ink'})`;
+    confEl.textContent=`confidence ${(conf*100).toFixed(0)}%`;
+  }
+
+  try{
+    const resp=await fetch('/api/interact',{method:'POST',body:fd});
+    if(!resp.ok){ const t=await resp.text(); throw new Error(`HTTP ${resp.status}: ${t}`); }
+
+    const reader=resp.body.getReader(); const dec=new TextDecoder(); let buf='';
+    (function pump(){ reader.read().then(({done,value})=>{
+      if(done){ finish(); return; }
+      buf+=dec.decode(value,{stream:true});
+      let idx;
+      while((idx=buf.indexOf('\n\n'))>=0){
+        const block=buf.slice(0,idx); buf=buf.slice(idx+2);
+        const ev=/event: (\w+)/.exec(block), dm=/data: (.*)/s.exec(block);
+        if(!ev||!dm) continue;
+        let data; try{ data=JSON.parse(dm[1]); }catch{ continue; }
+        if(ev[1]==='transcript'){
+          setEmotion(data.emotion, data.conf);
+          addBubble('you', data.transcript);
+          if(data.transcript.trim()) conversationHistory.push({role:'user',content:data.transcript.trim()});
+          aiBubble=addBubble('ai','');
+          statusEl.textContent='responding…';
+        }
+        else if(ev[1]==='text'){
+          if(aiBubble) aiBubble.textContent+=(aiBubble.textContent?' ':'')+data.text;
+          fullAiText+=(fullAiText?' ':'')+data.text;
+          log.scrollTop=log.scrollHeight;
+        }
+        else if(ev[1]==='audio'){ playChunk(data.chunk); }
+        else if(ev[1]==='emotion'){ setEmotion(data.emotion, data.conf); }
+        else if(ev[1]==='done'){ finish(); }
+        else if(ev[1]==='error'){ statusEl.textContent='error: '+data.error; isBusy=false; }
+      }
+      pump();
+    }).catch(()=>finish()); })();
+  }catch(e){ statusEl.textContent='error: '+e.message; isBusy=false; }
+}
+
+function playChunk(b64){
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  audioCtx.decodeAudioData(bytes.buffer.slice(0)).then(abuf=>{
+    const src=audioCtx.createBufferSource(); src.buffer=abuf; src.connect(audioCtx.destination);
+    const t=Math.max(audioCtx.currentTime,playHead); src.start(t); playHead=t+abuf.duration;
+  }).catch(()=>{});
+}
+
+async function webmToWav(blob){
+  const ab=await blob.arrayBuffer();
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  let decoded;
+  try{ decoded=await ctx.decodeAudioData(ab); }
+  catch(e){ decoded=await ctx.decodeAudioData(ab.slice(0)); }
+  const off=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
+  const s=off.createBufferSource(); s.buffer=decoded; s.connect(off.destination); s.start();
+  const rend=await off.startRendering();
+  const d=rend.getChannelData(0); const pcm=new Int16Array(d.length);
+  for(let i=0;i<d.length;i++){const v=Math.max(-1,Math.min(1,d[i]));pcm[i]=v*32767;}
+  const hdr=new ArrayBuffer(44),dv=new DataView(hdr);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);ws(8,'WAVE');ws(12,'fmt ');
+  dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);
+  dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,pcm.length*2,true);
+  return new Blob([hdr,pcm.buffer],{type:'audio/wav'});
+}
+</script>
+</body>
+</html>

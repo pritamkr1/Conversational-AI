@@ -1,0 +1,35 @@
+# ── Web server ────────────────────────────────────────────────────────────────
+flask==3.0.3
+gunicorn==22.0.0              # production WSGI server (Linux/macOS only)
+waitress==3.0.0               # production WSGI server (Windows — gunicorn is Unix-only)
+python-dotenv==1.0.1          # loads .env
+
+# ── Core ML ───────────────────────────────────────────────────────────────────
+torch==2.3.1
+transformers==4.44.2
+numpy==1.26.4
+
+# ── Video backbone (AffectNet) — timm MUST be <1.0 for HSEmotion ──────────────
+hsemotion==0.3.0
+timm==0.9.16
+mediapipe==0.10.14
+opencv-python-headless==4.10.0.84
+
+# ── Audio I/O + STT ────────────────────────────────────────────────────────────
+faster-whisper==1.0.3
+soundfile==0.12.1
+librosa==0.10.2.post1
+
+# ── Prosody scaler ──────────────────────────────────────────────────────────────
+scikit-learn==1.5.1
+joblib==1.4.2
+
+# ── LLM backends ────────────────────────────────────────────────────────────────
+ollama==0.3.3                # LLM_MODE=local
+openai==1.40.0               # LLM_MODE=api (OpenAI-compatible: OpenAI/Groq/Together/remote Ollama)
+
+# ── TTS ─────────────────────────────────────────────────────────────────────────
+edge-tts==6.1.12             # Microsoft Edge TTS (default — fast, cloud, free)
+miniaudio==1.61              # MP3 decoder for edge-tts output (no ffmpeg needed)
+kokoro==0.9.4                # local fallback — needs espeak-ng on the host
+# TTS==0.22.0                # Coqui XTTS-v2 alternative
