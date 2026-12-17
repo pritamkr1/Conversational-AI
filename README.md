@@ -1,4 +1,4 @@
-# Resonance
+# MultiModal Conversational AI
 
 Resonance is an emotion-aware voice application that combines speech
 transcription, audio/video emotion analysis, a conversational language model,
